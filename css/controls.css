@@ -1,0 +1,13 @@
+#tools{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:8px;z-index:4}
+#tools button{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.85);box-shadow:0 3px 0 rgba(23,58,94,.18);display:grid;place-items:center}
+#tools svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#touch{position:fixed;inset:0;z-index:3;pointer-events:none}
+#touch .tb{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;background:rgba(255,255,255,.28);border:3px solid rgba(255,255,255,.75);backdrop-filter:blur(2px)}
+#tThrow{width:96px;height:96px;right:calc(22px + env(safe-area-inset-right));bottom:calc(34px + env(safe-area-inset-bottom))}
+#tRoll{width:76px;height:76px;right:calc(132px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom))}
+#tItem{width:68px;height:68px;right:calc(150px + env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom))}
+#tEmo{width:52px;height:52px;right:calc(40px + env(safe-area-inset-right));bottom:calc(146px + env(safe-area-inset-bottom))}
+#touch .tb.on{background:rgba(255,255,255,.55)}
+#touch .tb canvas{width:60%;height:60%}
+.card.pop{animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>눈덩이 대작전</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<meta name="description" content="눈을 굴려 큰 눈덩이로! 크리스마스 실시간 눈싸움">
+<meta name="theme-color" content="#2d7fe3">
+<link rel="stylesheet" href="css/base.css?v=1">
+<link rel="stylesheet" href="css/lobby.css?v=1">
+<link rel="stylesheet" href="css/overlay.css?v=1">
+<link rel="stylesheet" href="css/controls.css?v=1">
+<link rel="preload" href="assets/atlas.png?v=1" as="image">
+<link rel="preload" href="assets/manifest.json?v=1" as="fetch" crossorigin>
+<link rel="preload" href="js/config.js?v=1" as="script">
+<link rel="preload" href="js/assets.js?v=1" as="script">
+<link rel="preload" href="js/audio.js?v=1" as="script">
+<link rel="preload" href="js/snow.js?v=1" as="script">
+<link rel="preload" href="js/map.js?v=1" as="script">
+<link rel="preload" href="js/state.js?v=1" as="script">
+<link rel="preload" href="js/input.js?v=1" as="script">
+<link rel="preload" href="js/sim.js?v=1" as="script">
+<link rel="preload" href="js/events.js?v=1" as="script">
+<link rel="preload" href="js/bots.js?v=1" as="script">
+<link rel="preload" href="js/net.js?v=1" as="script">
+<link rel="preload" href="js/render.js?v=1" as="script">
+<link rel="preload" href="js/ui.js?v=1" as="script">
+<link rel="preload" href="js/main.js?v=1" as="script">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="tools" class="hide">
+  <button id="bMute" aria-label="소리 켜기/끄기"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="mWave" d="M16 9c1.5 1.5 1.5 4.5 0 6M18.5 6.5c3 3 3 8 0 11"/></svg></button>
+  <button id="bMenu" aria-label="메뉴"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+</div>
+
+<div id="lobby" class="ov">
+  <div class="card">
+    <div class="logo">눈덩이 <b>대작전</b></div>
+    <div class="skinrow">
+      <button class="arrow" id="sPrev" aria-label="이전 캐릭터">‹</button>
+      <canvas id="skinCv" width="240" height="240"></canvas>
+      <button class="arrow" id="sNext" aria-label="다음 캐릭터">›</button>
+    </div>
+    <div class="field">
+      <input id="nick" maxlength="10" placeholder="닉네임" autocomplete="off" spellcheck="false">
+      <input id="room" maxlength="12" placeholder="방" autocomplete="off" spellcheck="false" aria-label="방 코드">
+    </div>
+    <label class="tog"><input type="checkbox" id="bots" checked><span class="sw"></span>빈자리는 봇이 채워요</label>
+    <button id="go">참가!</button>
+    <div id="net"><i></i><span>서버 연결 중…</span></div>
+    <div class="keys" id="keysPc">
+      <span><kbd>WASD</kbd>이동</span><span><kbd>클릭</kbd>던지기</span><span><kbd>꾹 누르기</kbd>굴리기</span><span><kbd>E</kbd>아이템</span><span><kbd>1-4</kbd>감정</span><span><kbd>Tab</kbd>점수</span>
+    </div>
+  </div>
+</div>
+
+<div id="end" class="ov hide"><div class="banner"><h2 id="endT"></h2><div class="podium" id="podium"></div><div class="rows" id="endRows"></div><div class="next" id="endNext"></div></div></div>
+<div id="board" class="ov hide"><div class="bcols"><div class="bcol"><h3 style="background:var(--r)">레드</h3><div class="rows" id="bR"></div></div><div class="bcol"><h3 style="background:var(--b)">블루</h3><div class="rows" id="bB"></div></div></div></div>
+<div id="menu" class="ov hide"><div class="card"><div style="font-size:30px">잠깐 멈춤</div><div style="opacity:.7;margin-top:4px" id="menuRoom"></div><button class="mbtn" id="mResume">계속하기</button><button class="mbtn red" id="mLeave">나가기</button></div></div>
+<div id="touch" class="hide"><button class="tb" id="tEmo" aria-label="감정"></button><button class="tb" id="tRoll" aria-label="굴리기"></button><button class="tb" id="tThrow" aria-label="던지기"></button><button class="tb hide" id="tItem" aria-label="아이템 쓰기"></button></div>
+<div class="credit" id="credit">그래픽·효과음: Kenney.nl (CC0) · 음악: 3xBlast (CC0)</div>
+
+<script src="js/boot.js?v=1" defer></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+:root{--r:#e8473d;--b:#2d7fe3;--ink:#173a5e;--snow:#f4faff;--ice:#cfe6f8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#dcefff;font-family:"Jua",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+body.playing #cv{cursor:none}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+.hide{display:none!important}
+button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}

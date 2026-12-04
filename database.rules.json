@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "snowfight": {
+      "$room": {
+        ".read": true,
+        "players": { "$pid": { ".write": true } },
+        "ev": { ".write": true, ".indexOn": ["t"] },
+        "state": { ".write": true },
+        "items": { ".write": true }
+      }
+    }
+  }
+}
