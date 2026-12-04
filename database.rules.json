@@ -1,12 +1,43 @@
 {
   "rules": {
     "snowfight": {
+      "_ping": {
+        "$id": {
+          ".write": "$id.length <= 40",
+          ".validate": "newData.isNumber()"
+        }
+      },
       "$room": {
-        ".read": true,
-        "players": { "$pid": { ".write": true } },
-        "ev": { ".write": true, ".indexOn": ["t"] },
-        "state": { ".write": true },
-        "items": { ".write": true }
+        ".read": "$room.length <= 12",
+        "players": {
+          "$pid": {
+            ".write": "$pid.length <= 40",
+            ".validate": "newData.hasChildren(['n', 'tm', 'x', 'y', 'hp']) && newData.child('n').isString() && newData.child('n').val().length <= 12 && (newData.child('tm').val() == 'r' || newData.child('tm').val() == 'b') && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('hp').isNumber()"
+          }
+        },
+        "ev": {
+          ".indexOn": ["t"],
+          "$eid": {
+            ".write": "$eid.length <= 60",
+            ".validate": "newData.hasChildren(['k', 't']) && newData.child('k').isString() && newData.child('k').val().length <= 8 && newData.child('t').isNumber()"
+          }
+        },
+        "state": {
+          ".write": true,
+          "ph": { ".validate": "newData.val() == 'play' || newData.val() == 'end'" },
+          "sr": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
+          "sb": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
+          "rd": { ".validate": "newData.isNumber()" },
+          "end": { ".validate": "newData.isNumber()" },
+          "bots": { ".validate": "newData.isBoolean()" },
+          "win": { ".validate": "newData.val() == 'r' || newData.val() == 'b' || newData.val() == 't'" }
+        },
+        "items": {
+          ".write": true,
+          "$iid": {
+            ".validate": "newData.hasChildren(['x', 'y', 'k']) && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('k').isString() && newData.child('k').val().length <= 8"
+          }
+        }
       }
     }
   }
