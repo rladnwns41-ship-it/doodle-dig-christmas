@@ -5,7 +5,7 @@ function stepActor(p, inp, dt){
   p.cd -= dt; p.flash = Math.max(0, p.flash - dt);
   let mx = inp.mx, my = inp.my; const ml = hyp(mx, my); if (ml > 1){ mx /= ml; my /= ml; }
   const stunned = now < p.stun; if (stunned){ mx = my = 0; }
-  p.a = inp.aim;
+  p.a = inp.look ?? inp.aim; p.aimA = inp.aim;
   if (p.scoopT > 0){ p.scoopT -= dt; if (p.scoopT <= 0){ p.ammo = Math.min(MAXAMMO, p.ammo + 3); const sx = p.x + cos(p.a) * 16, sy = p.y + sin(p.a) * 16; dig(sx, sy, 24, .75); puff(sx, sy, 6); } }
   if (!stunned && (inp.scoop || (inp.fire && p.ammo <= 0)) && !p.rolling && p.scoopT <= 0 && p.ammo < MAXAMMO && p.cd <= 0){
     if (depthAt(p.x + cos(p.a) * 16, p.y + sin(p.a) * 16) > .18){ p.scoopT = .42; playAt('scoop', p.x, p.y, .7); } else if (p === me) noSnowT = .9;
@@ -48,7 +48,7 @@ function fireShot(p, x, y, a, s){
 function throwSmall(p){
   const mit = srvNow() < p.mitten; if (!mit) p.ammo--; p.cd = mit ? .12 : .28;
   const hx = p.x + cos(p.a) * (PR + 6) + cos(p.a + PI / 2) * 6, hy = p.y + sin(p.a) * (PR + 6) + sin(p.a + PI / 2) * 6;
-  if (p.triple > 0){ p.triple--; for (const da of [-.2, 0, .2]) fireShot(p, hx, hy, p.a + da, SR); } else fireShot(p, hx, hy, p.a, SR);
+  const sa = p.aimA ?? p.a; if (p.triple > 0){ p.triple--; for (const da of [-.2, 0, .2]) fireShot(p, hx, hy, sa + da, SR); } else fireShot(p, hx, hy, sa, SR);
 }
 function useItem(p){
   const k = p.item; p.item = null; const now = srvNow();
@@ -62,7 +62,7 @@ function tryPick(p, it){
   it.busy = true;
   net.takeItem(it.id).then(ok => { it.busy = false; if (!ok || p.item || !p.alive) return; p.item = it.k; emit({ k: 'pick', p: p.id, x: it.x, y: it.y }); });
 }
-function launch(p){ const b = ballPos(p); const s = p.ballR; p.rolling = false; p.ballR = 0; p.cd = .45; fireShot(p, b.x, b.y, p.a, Math.max(SR, s)); }
+function launch(p){ const b = ballPos(p); const s = p.ballR; p.rolling = false; p.ballR = 0; p.cd = .45; fireShot(p, b.x, b.y, p.aimA ?? p.a, Math.max(SR, s)); }
 function addShot(e){
   if (SHOTS.has(e.id)) return;
   const P = shotP(e.s), dx = cos(e.a), dy = sin(e.a);

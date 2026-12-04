@@ -49,7 +49,7 @@ async function start(){
   me = newActor({ id: uid(), n: name, skin, team: 'r', j: Date.now() });
   mode = 'play';
   if (net.status === 'on'){ try { await joinOnline(code); } catch(e){ net.joined = false; } }
-  if (!net.joined){ STATE = { ph: 'play', end: srvNow() + ROUND, sr: 0, sb: 0, rd: 1, bots: true }; lastRd = 1; lastPh = 'play'; me.team = 'r'; respawn(me); }
+  if (!net.joined){ STATE = { ph: 'play', end: srvNow() + ROUND, sr: 0, sb: 0, rd: 1, bots: wantBots }; lastRd = 1; lastPh = 'play'; me.team = 'r'; respawn(me); }
   $('#lobby').classList.add('hide'); $('#credit').classList.add('hide'); $('#tools').classList.remove('hide'); document.body.classList.add('playing');
   if (isTouch && !matchMedia('(pointer:fine)').matches) $('#touch').classList.remove('hide');
   play('start', .6);

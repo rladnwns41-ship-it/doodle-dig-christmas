@@ -60,7 +60,7 @@ function readInput(){
     if (sc < bs){ bs = sc; best = o; }
   }
   me.lock = best;
-  inp.aim = best ? leadAim(from, best, spd) : raw;
+  inp.aim = best ? leadAim(from, best, spd) : raw; inp.look = touchAim ? inp.aim : raw;
   return inp;
 }
 function leadAim(from, o, spd){

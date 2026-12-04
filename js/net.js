@@ -3,6 +3,7 @@ const net = {
   joined: false, F: null, db: null, base: '', status: 'wait', url: '',
   ev(e){ if (!this.joined) return; const r = this.F.ref(this.db, `${this.base}/ev/${e.id}`); this.F.set(r, e).catch(() => {}); setTimeout(() => this.F.remove(r).catch(() => {}), 5000); },
   writeActor(p){ if (!this.joined) return; const r = this.F.ref(this.db, `${this.base}/players/${p.id}`); this.F.set(r, ser(p)).catch(() => {}); if (p.isBot && !p._od){ p._od = 1; this.F.onDisconnect(r).remove(); } },
+  writeAll(list){ if (!this.joined) return; const up = {}; for (const p of list){ up[`players/${p.id}`] = ser(p); if (p.isBot && !p._od){ p._od = 1; this.F.onDisconnect(this.F.ref(this.db, `${this.base}/players/${p.id}`)).remove(); } } this.F.update(this.F.ref(this.db, this.base), up).catch(() => {}); },
   removeActor(id){ if (!this.joined) return; this.F.remove(this.F.ref(this.db, `${this.base}/players/${id}`)).catch(() => {}); },
   score(tm){ if (!this.joined){ STATE[tm === 'r' ? 'sr' : 'sb']++; return; } this.F.runTransaction(this.F.ref(this.db, `${this.base}/state/${tm === 'r' ? 'sr' : 'sb'}`), v => (v || 0) + 1).catch(() => {}); },
   spawnItem(it){ if (!this.joined){ ITEMS.set(it.id, it); return; } this.F.set(this.F.ref(this.db, `${this.base}/items/${it.id}`), { x: it.x, y: it.y, k: it.k, b: it.b }).catch(() => {}); },
@@ -15,7 +16,7 @@ const net = {
   },
   setState(o){ if (!this.joined){ Object.assign(STATE, o); onState(); return; } this.F.update(this.F.ref(this.db, `${this.base}/state`), o).catch(() => {}); }
 };
-const ser = p => ({ n: p.n, s: p.skin, tm: p.team, x: Math.round(p.x), y: Math.round(p.y), a: +p.a.toFixed(2), f: +p.f.toFixed(2), hp: Math.round(p.hp), r: p.rolling ? +p.ballR.toFixed(1) : 0, al: p.alive ? 1 : 0, k: p.k, d: p.d, sh: p.shield, j: p.j, b: p.isBot ? 1 : 0, am: p.ammo, sc: p.scoopT > 0 ? 1 : 0, st: p.stun, mt: p.mitten || 0, fs: p.fast || 0, it: p.item || null, tr: p.triple | 0, vx: Math.round(p.alive ? p.vx + p.kx : 0), vy: Math.round(p.alive ? p.vy + p.ky : 0), t: srvNow() });
+const ser = p => ({ n: p.n, s: p.skin, tm: p.team, x: Math.round(p.x), y: Math.round(p.y), a: +p.a.toFixed(2), f: +p.f.toFixed(2), hp: Math.round(p.hp), r: p.rolling ? +p.ballR.toFixed(1) : 0, al: p.alive ? 1 : 0, k: p.k, d: p.d, sh: p.shield, j: p.j, b: p.isBot ? 1 : 0, am: p.ammo, sc: p.scoopT > 0 ? 1 : 0, st: p.stun, mt: p.mitten || 0, fs: p.fast || 0, it: p.item || null, tr: p.triple | 0, nb: !p.isBot && p === me && !wantBots ? 1 : 0, vx: Math.round(p.alive ? p.vx + p.kx : 0), vy: Math.round(p.alive ? p.vy + p.ky : 0), t: srvNow() });
 function setNet(cls, txt){ const el = $('#net'); el.className = cls; el.querySelector('span').textContent = txt; }
 async function connect(){
   try {
@@ -61,33 +62,46 @@ async function joinOnline(code){
   D.onChildAdded(D.query(D.ref(db, `${net.base}/ev`), D.orderByChild('t'), D.startAt(now - 1500)), s => { const e = s.val(); if (!e || seen.has(e.id)) return; seen.add(e.id); handle(e); });
   setInterval(async () => { if (!isHost()) return; try { const old = await D.get(D.query(D.ref(db, `${net.base}/ev`), D.orderByChild('t'), D.endAt(srvNow() - 20000))); old.forEach(c => { D.remove(c.ref); }); } catch(e){} }, 20000);
 }
+const INTERP = 100;
 function onPlayer(id, v){
   if (!v || (me && id === me.id) || BOTS.has(id)) return;
   let r = REMOTES.get(id);
-  if (!r){ r = newActor({ id }); REMOTES.set(id, r); r.x = v.x; r.y = v.y; }
+  if (!r){ r = newActor({ id }); REMOTES.set(id, r); r.x = v.x; r.y = v.y; r.a = v.a || 0; r.f = v.f || 0; }
   const wasAlive = r.alive;
-  Object.assign(r, { n: clean(v.n) || '눈사람', skin: clamp(v.s | 0, 0, SKINS.length - 1), team: v.tm === 'b' ? 'b' : 'r', hp: v.hp, alive: !!v.al, k: v.k | 0, d: v.d | 0, shield: v.sh || 0, j: v.j || 0, isBot: !!v.b, ammo: v.am | 0, scoopT: v.sc ? .1 : 0, stun: v.st || 0, mitten: v.mt || 0, fast: v.fs || 0, item: ITEMK.includes(v.it) ? v.it : null, triple: v.tr | 0 });
+  Object.assign(r, { n: clean(v.n) || '눈사람', skin: clamp(v.s | 0, 0, SKINS.length - 1), team: v.tm === 'b' ? 'b' : 'r', hp: v.hp, alive: !!v.al, k: v.k | 0, d: v.d | 0, shield: v.sh || 0, j: v.j || 0, isBot: !!v.b, ammo: v.am | 0, scoopT: v.sc ? .1 : 0, stun: v.st || 0, mitten: v.mt || 0, fast: v.fs || 0, item: ITEMK.includes(v.it) ? v.it : null, triple: v.tr | 0, nb: !!v.nb });
   if (!v.r && r.rolling){ r.rolling = false; r.ballR = 0; }
   if (v.r){ r.rolling = true; r.ballR = v.r; }
-  const t = typeof v.t === 'number' ? Math.min(v.t, srvNow()) : srvNow();
-  if (r.net && t < r.net.t) return;
-  r.net = { t, x: v.x, y: v.y, vx: v.vx || 0, vy: v.vy || 0, a: v.a || 0, f: v.f || 0 };
-  if ((!wasAlive && r.alive) || hyp(v.x - r.x, v.y - r.y) > 220){ r.x = v.x; r.y = v.y; r.a = v.a; r.f = v.f; }
+  const now = srvNow(), t = typeof v.t === 'number' ? v.t : now, b = r.buf, last = b[b.length - 1];
+  if (last && t <= last.t) return;
+  const lag = now - t; r.off = r.off === undefined ? lag : (lag < r.off ? lag : r.off + (lag - r.off) * .03);
+  const snap = { t, x: v.x, y: v.y, vx: v.vx || 0, vy: v.vy || 0, a: v.a || 0, f: v.f || 0 };
+  if ((!wasAlive && r.alive) || (last && hyp(v.x - last.x, v.y - last.y) > 260)){ b.length = 0; r.x = v.x; r.y = v.y; }
+  b.push(snap); if (b.length > 24) b.shift();
 }
-// dead reckoning: extrapolate from the newest snapshot with its velocity, then glide the drawn position onto it
 function remoteTick(r, dt){
   r.flash = Math.max(0, r.flash - dt);
-  const n = r.net; if (!n) return;
-  const age = clamp((srvNow() - n.t) / 1000, 0, .3);
-  const q = { x: n.x + n.vx * age, y: n.y + n.vy * age }; if (age > 0) collide(q, PR);
-  const ox = r.x, oy = r.y, k = Math.min(1, dt * 16);
-  r.x += (q.x - r.x) * k; r.y += (q.y - r.y) * k;
-  r.a = angLerp(r.a, n.a, Math.min(1, dt * 20)); r.f = angLerp(r.f, n.f, Math.min(1, dt * 20));
-  r.pvx = n.vx; r.pvy = n.vy;
+  const b = r.buf; if (!b.length) return;
+  const st = srvNow() - (r.off || 0) - INTERP;
+  let x, y, a, f, vx, vy;
+  if (st <= b[0].t){ ({ x, y, a, f, vx, vy } = b[0]); }
+  else if (st >= b[b.length - 1].t){
+    const l = b[b.length - 1], e = Math.min(st - l.t, 160) / 1000; vx = l.vx; vy = l.vy; a = l.a; f = l.f;
+    const q = { x: l.x + vx * e, y: l.y + vy * e }; if (e > 0) collide(q, PR); x = q.x; y = q.y;
+  } else {
+    let i = b.length - 2; while (i > 0 && b[i].t > st) i--;
+    const p0 = b[i], p1 = b[i + 1], T = (p1.t - p0.t) / 1000, u = clamp((st - p0.t) / (p1.t - p0.t), 0, 1), u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    if (T > .4){ x = lerp(p0.x, p1.x, u); y = lerp(p0.y, p1.y, u); }
+    else { x = h00 * p0.x + h10 * T * p0.vx + h01 * p1.x + h11 * T * p1.vx; y = h00 * p0.y + h10 * T * p0.vy + h01 * p1.y + h11 * T * p1.vy; }
+    a = angLerp(p0.a, p1.a, u); f = angLerp(p0.f, p1.f, u); vx = lerp(p0.vx, p1.vx, u); vy = lerp(p0.vy, p1.vy, u);
+  }
+  const ox = r.x, oy = r.y, k = Math.min(1, dt * 30);
+  r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.a = angLerp(r.a, a, Math.min(1, dt * 30)); r.f = angLerp(r.f, f, Math.min(1, dt * 30));
+  r.pvx = vx; r.pvy = vy;
   const moved = hyp(r.x - ox, r.y - oy);
   if (!r.alive) return;
   if (r.rolling && moved > .05){ r.ballRot += moved / r.ballR; r.rollAcc += moved; if (r.rollAcc > 6){ r.rollAcc = 0; const bp = ballPos(r); dig(bp.x, bp.y, r.ballR * .9, .38); } }
   if (moved < 40) steps(r, moved);
 }
 let syncT = 0;
-function netSync(dt){ if (!net.joined) return; syncT -= dt; if (syncT > 0) return; syncT = 1 / 20; net.writeActor(me); for (const b of BOTS.values()) net.writeActor(b); }
+function netSync(dt){ if (!net.joined) return; syncT -= dt; if (syncT > 0) return; syncT = 1 / 20; net.writeAll([me, ...BOTS.values()]); }

@@ -20,8 +20,9 @@ function drawFence(vis){
   for (let y = o + (H - 2 * o) / 6; y < H - o - 1; y += (H - 2 * o) / 6){ posts.push([o, y], [W - o, y]); }
   for (const [x, y] of posts) if (vis(x, y)){ ctx.drawImage(P, x - 20, y - 20, 40, 40); }
 }
-const FLAKES = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), z: rnd(.3, 1), p: rnd(0, 6.28) }));
+const FLAKES = Array.from({ length: innerWidth < 700 ? 70 : 120 }, () => ({ x: Math.random(), y: Math.random(), z: rnd(.3, 1), p: rnd(0, 6.28) }));
 
+function bakeRot(img, w, h, rot){ const s = Math.ceil(hyp(w, h)) * 2, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'); x.translate(s / 2, s / 2); x.rotate(rot); x.drawImage(img, -w, -h, w * 2, h * 2); return c; }
 function drawImg(img, x, y, w, h, rot, flip){ ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore(); }
 function shadow(x, y, rx, ry, a){ ctx.globalAlpha = a; ctx.drawImage(SHADOW, x - rx, y - ry, rx * 2, ry * 2); ctx.globalAlpha = 1; }
 function drawBall(x, y, r, rot){ drawImg(BALL, x, y, r * 2, r * 2, rot); }
@@ -46,11 +47,18 @@ function drawActor(p, now){
   if (now < p.stun){ for (let i = 0; i < 3; i++){ const a = now / 160 + i * 2.1; drawImg(STAR, p.x + cos(a) * 18, p.y - 26 + sin(a) * 6, 16, 16, a); } }
   if (p.scoopT > 0){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(p.x, p.y, PR + 10, -PI / 2, -PI / 2 + (1 - p.scoopT / .42) * 2 * PI); ctx.stroke(); }
 }
+const LBL = new Map();
+function nameTag(n, team){
+  const key = n + '|' + team + '|' + (document.fonts && document.fonts.check ? document.fonts.check(`17px Jua`) : 0); let c = LBL.get(key); if (c) return c;
+  const m = document.createElement('canvas').getContext('2d'); m.font = `34px ${FONT}`; const w = Math.ceil(m.measureText(n).width) + 20;
+  c = document.createElement('canvas'); c.width = w; c.height = 50; const x = c.getContext('2d'); x.font = `34px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.lineWidth = 10; x.strokeStyle = 'rgba(255,255,255,.95)'; x.strokeText(n, w / 2, 26); x.fillStyle = TEAM[team].d; x.fillText(n, w / 2, 26);
+  if (LBL.size > 80) LBL.clear(); LBL.set(key, c); return c;
+}
 function label(p, now){
   if (!p.alive) return;
   const y = p.y - 44;
-  ctx.font = `17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.strokeText(p.n, p.x, y); ctx.fillStyle = TEAM[p.team].d; ctx.fillText(p.n, p.x, y);
+  { const c = nameTag(p.n, p.team); ctx.drawImage(c, p.x - c.width / 4, y - 12.5, c.width / 2, 25); }
   const icons = []; if (p.item) icons.push([p.item, 1]); if (now < p.mitten) icons.push(['mitten', 0]); if (now < p.fast) icons.push(['cocoa', 0]); if (p.triple > 0) icons.push(['triple', 0]);
   if (icons.length){ const sz = 26, gap = 4, tw = icons.length * sz + (icons.length - 1) * gap; let ix = p.x - tw / 2 + sz / 2; const iy = y - 26 - (p.useT > 0 ? Math.sin(p.useT * 8) * 3 : 0);
     for (const [k, held] of icons){ ctx.fillStyle = held ? '#ffd54a' : 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(ix, iy, sz / 2 + 2, 0, 7); ctx.fill(); drawItemIcon(k, ix, iy, sz - 6); ix += sz + gap; } }
@@ -88,9 +96,9 @@ function render(dt){
   const A = actors().sort((a, b) => a.y - b.y);
   for (const p of A) if (vis(p.x, p.y)) drawActor(p, now);
   for (const s of SHOTS.values()){ if (s.P.roll || !vis(s.cx, s.cy)) continue; const u = s.prevD / s.P.range, z = 4 * s.P.hmax * u * (1 - u) + 6; drawBall(s.cx, s.cy - z, s.s, 0); }
-  for (const o of OBS){ if (!vis(o.x, o.y)) continue; if (o.tree){ shadow(o.x + 10, o.y + 14, 62, 54, .2); drawImg(IMG[o.img], o.x, o.y, o.w, o.h, o.rot); } else { shadow(o.x + 6, o.y + 8, o.w * .55, o.h * .5, .18); drawImg(IMG[o.img], o.x, o.y, o.w, o.h, 0, o.flip); } }
+  for (const o of OBS){ if (!vis(o.x, o.y)) continue; if (o.tree){ shadow(o.x + 10, o.y + 14, 62, 54, .2); const c = o.baked || (o.baked = bakeRot(IMG[o.img], o.w, o.h, o.rot)); ctx.drawImage(c, o.x - c.width / 4, o.y - c.height / 4, c.width / 2, c.height / 2); } else { shadow(o.x + 6, o.y + 8, o.w * .55, o.h * .5, .18); drawImg(IMG[o.img], o.x, o.y, o.w, o.h, 0, o.flip); } }
   drawFence(vis);
-  for (const p of PARTS){ if (!vis(p.x, p.y)) continue; const k = p.life / p.max, s = p.size * (1 + (1 - k) * p.grow); ctx.globalAlpha = p.alpha * Math.min(1, k * 2.2); if (p.g) shadow(p.x, p.y + 2, s * .6, s * .45, .15 * ctx.globalAlpha); drawImg(p.img, p.x, p.y - p.z, s, s, p.rot); }
+  for (const p of PARTS){ if (!vis(p.x, p.y)) continue; const k = p.life / p.max, s = p.size * (1 + (1 - k) * p.grow); ctx.globalAlpha = p.alpha * Math.min(1, k * 2.2); if (p.g) shadow(p.x, p.y + 2, s * .6, s * .45, .15 * ctx.globalAlpha); ctx.drawImage(p.img, p.x - s / 2, p.y - p.z - s / 2, s, s); }
   ctx.globalAlpha = 1;
   for (const p of A) if (vis(p.x, p.y)) label(p, now);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -100,7 +108,7 @@ function render(dt){
   ctx.setTransform(D, 0, 0, D, 0, 0);
   for (const f of FLAKES){ f.p += dt; f.y += dt * .045 * f.z; f.x += dt * (.012 + sin(f.p * .8) * .01) * f.z; if (f.y > 1.02){ f.y = -.02; f.x = Math.random(); } if (f.x > 1.02) f.x = -.02;
     const s = 3 + f.z * 6; ctx.globalAlpha = .35 + f.z * .5; ctx.drawImage(DOT, f.x * VW - s / 2, f.y * VH - s / 2, s, s); }
-  ctx.globalAlpha = 1; ctx.drawImage(vign, 0, 0, VW, VH);
+  ctx.globalAlpha = 1;
   if (mode === 'play' && me) hud(now);
 }
 function lockMark(now){
@@ -111,7 +119,7 @@ function lockMark(now){
 }
 function aimGuide(now){
   if (me.rolling){
-    const b = ballPos(me), P = shotP(me.ballR), t = P.t, dx = cos(me.a), dy = sin(me.a), L = Math.min(P.range, rayDist(b.x, b.y, dx, dy, me.ballR));
+    const b = ballPos(me), P = shotP(me.ballR), t = P.t, dx = cos(me.aimA ?? me.a), dy = sin(me.aimA ?? me.a), L = Math.min(P.range, rayDist(b.x, b.y, dx, dy, me.ballR));
     ctx.strokeStyle = t >= .99 ? '#ffd54a' : 'rgba(255,255,255,.9)'; ctx.lineWidth = 4; ctx.setLineDash([2, 12]); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(b.x + dx * me.ballR, b.y + dy * me.ballR); ctx.lineTo(b.x + dx * L, b.y + dy * L); ctx.stroke(); ctx.setLineDash([]);
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(23,58,94,.25)'; ctx.beginPath(); ctx.arc(b.x, b.y, me.ballR + 9, 0, 7); ctx.stroke();
@@ -151,7 +159,7 @@ function hud(now){
   ctx.restore();
   { const ti = $('#tItem'); if (touchUI){ const want = me.item || ''; if (ti.dataset.k !== want){ ti.dataset.k = want; ti.classList.toggle('hide', !want); ti.innerHTML = ''; if (want){ const c = document.createElement('canvas'); c.width = c.height = 64; const s = ctx; ctx = c.getContext('2d'); drawItemIcon(want, 32, 32, 48); ctx = s; ti.appendChild(c); } } } }
   let fy = sm ? 84 : 14; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
-  for (const f of FEED){ f.t -= 1 / 60; if (f.t <= 0) continue; ctx.globalAlpha = Math.min(1, f.t); const wa = ctx.measureText(f.a).width, wb = ctx.measureText(f.b).width, w = wa + wb + 64, x = VW - w - 14;
+  for (const f of FEED){ f.t -= 1 / 60; if (f.t <= 0) continue; ctx.globalAlpha = Math.min(1, f.t); const wa = f.wa ?? (f.wa = ctx.measureText(f.a).width), wb = f.wb ?? (f.wb = ctx.measureText(f.b).width), w = wa + wb + 64, x = VW - w - 14;
     pill(x, fy, w, 32, 'rgba(255,255,255,.9)', 12); ctx.fillStyle = TEAM[f.at].d; ctx.fillText(f.a, x + 12, fy + 17); ctx.drawImage(BALL, x + 18 + wa, fy + 6 + (f.big ? -2 : 2), f.big ? 24 : 18, f.big ? 24 : 18); ctx.fillStyle = TEAM[f.bt].d; ctx.fillText(f.b, x + 52 + wa, fy + 17); fy += 38; }
   ctx.globalAlpha = 1;
   for (let i = FEED.length - 1; i >= 0; i--) if (FEED[i].t <= 0) FEED.splice(i, 1);
@@ -171,7 +179,7 @@ function hud(now){
 function updCam(dt){
   let tx, ty, z = clamp(Math.min(VW / 1180, VH / 760), VW < 600 ? .6 : .5, 1.25);
   if (mode === 'play' && me){ tx = me.x; ty = me.y;
-    if (!isTouch || matchMedia('(pointer:fine)').matches){ const w = screenToWorld(mouse.sx, mouse.sy); tx += clamp(w.x - me.x, -400, 400) * .18; ty += clamp(w.y - me.y, -300, 300) * .18; }
+    if (!isTouch || matchMedia('(pointer:fine)').matches){ const w = screenToWorld(mouse.sx, mouse.sy); tx += clamp(w.x - me.x, -420, 420) * .24; ty += clamp(w.y - me.y, -320, 320) * .24; }
   } else { const L = actors().filter(a => a.alive); if (L.length){ tx = L.reduce((s, a) => s + a.x, 0) / L.length; ty = L.reduce((s, a) => s + a.y, 0) / L.length; } else { tx = W / 2; ty = H / 2; } z *= .9; }
   cam.z = lerp(cam.z, z, Math.min(1, dt * 3));
   const hw = VW / 2 / cam.z, hh = VH / 2 / cam.z;

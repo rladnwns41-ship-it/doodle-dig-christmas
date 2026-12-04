@@ -4,7 +4,7 @@ function makeBot(team){
   const b = newActor({ id: 'bot_' + uid(), n, skin: Math.random() * SKINS.length | 0, team, isBot: true, j: 0, inp: { mx: 0, my: 0, aim: 0, fire: false, roll: false }, ai: { t: 0, str: 1, want: 380, goal: 30, cd: 1, dodge: 0, wx: W / 2, wy: H / 2 } });
   respawn(b); return b;
 }
-function velOf(o){ return o.net ? { x: o.net.vx, y: o.net.vy } : { x: o.vx + o.kx * .3, y: o.vy + o.ky * .3 }; }
+function velOf(o){ return o.buf && o.buf.length ? { x: o.pvx, y: o.pvy } : { x: o.vx + o.kx * .3, y: o.vy + o.ky * .3 }; }
 function botThink(b, dt){
   const ai = b.ai, inp = b.inp; inp.fire = false;
   if (!b.alive){ inp.roll = false; return; }
@@ -36,7 +36,8 @@ function botThink(b, dt){
 function fillBots(){
   ACT = null;
   const humans = actors().filter(a => !a.isBot).length;
-  const target = STATE.bots ? Math.max(0, FILL - humans) : 0;
+  const off = mode === 'play' && (!wantBots || [...REMOTES.values()].some(r => !r.isBot && r.nb));
+  const target = off ? 0 : Math.max(0, FILL - humans);
   const cnt = t => actors().filter(a => a.team === t).length;
   let guard = 12;
   while (BOTS.size < target && guard--){ const t = cnt('r') <= cnt('b') ? 'r' : 'b'; const b = makeBot(t); BOTS.set(b.id, b); }
