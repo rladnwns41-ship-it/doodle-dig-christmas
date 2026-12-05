@@ -139,7 +139,7 @@ function hud(now){
   const left = Math.max(0, (STATE.end || 0) - now), mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
   ctx.fillStyle = left < 30000 && STATE.ph === 'play' ? '#e8473d' : '#173a5e'; ctx.font = `26px ${FONT}`; ctx.fillText(STATE.ph === 'play' ? `${mm}:${String(ss).padStart(2, '0')}` : '끝!', cx, top + 22);
   ctx.globalAlpha = .55; ctx.font = `13px ${FONT}`; ctx.fillStyle = '#173a5e'; ctx.fillText(`${TARGET}점 먼저`, cx, top + 62); ctx.globalAlpha = 1;
-  const touchUI = isTouch && !matchMedia('(pointer:fine)').matches, hk = sm ? .66 : 1;
+  const touchUI = touchMode, hk = sm ? .66 : 1;
   ctx.save(); if (touchUI) ctx.translate(12, 64); else ctx.translate(22, VH - 70 * hk - 2); ctx.scale(hk, hk);
   pill(0, 0, 236, 52, 'rgba(23,58,94,.78)', 18);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(HEART, 10, 10, 32, 32); ctx.imageSmoothingEnabled = true;
@@ -163,14 +163,14 @@ function hud(now){
     pill(x, fy, w, 32, 'rgba(255,255,255,.9)', 12); ctx.fillStyle = TEAM[f.at].d; ctx.fillText(f.a, x + 12, fy + 17); ctx.drawImage(BALL, x + 18 + wa, fy + 6 + (f.big ? -2 : 2), f.big ? 24 : 18, f.big ? 24 : 18); ctx.fillStyle = TEAM[f.bt].d; ctx.fillText(f.b, x + 52 + wa, fy + 17); fy += 38; }
   ctx.globalAlpha = 1;
   for (let i = FEED.length - 1; i >= 0; i--) if (FEED[i].t <= 0) FEED.splice(i, 1);
-  if (!sm){ const mw = 200, mh = mw * H / W, mx = VW - mw - 16, my = VH - mh - 16;
+  if (!sm && !touchMode){ const mw = 200, mh = mw * H / W, mx = VW - mw - 16, my = VH - mh - 16;
     pill(mx - 6, my - 6, mw + 12, mh + 12, 'rgba(255,255,255,.85)', 14); ctx.fillStyle = '#eaf4fc'; rr(mx, my, mw, mh, 8); ctx.fill();
     const k = mw / W; if (!MINI){ MINI = document.createElement('canvas'); MINI.width = mw * 2; MINI.height = mh * 2; const x = MINI.getContext('2d'); x.scale(2, 2); x.fillStyle = '#8fc9a5'; for (const o of OBS){ x.beginPath(); x.arc(o.x * k, o.y * k, Math.max(2, o.r * k), 0, 7); x.fill(); } } ctx.drawImage(MINI, mx, my, mw, mh);
     for (const it of ITEMS.values()){ ctx.fillStyle = '#ffd54a'; ctx.strokeStyle = '#173a5e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(mx + it.x * k - 4, my + it.y * k - 4, 8, 8); ctx.fill(); ctx.stroke(); }
     for (const p of actors()){ if (!p.alive) continue; ctx.fillStyle = p === me ? '#ffd54a' : TEAM[p.team].c; ctx.beginPath(); ctx.arc(mx + p.x * k, my + p.y * k, p === me ? 5 : 3.5, 0, 7); ctx.fill(); }
     ctx.strokeStyle = 'rgba(23,58,94,.4)'; ctx.lineWidth = 1.5; ctx.strokeRect(mx + (cam.x - VW / 2 / cam.z) * k, my + (cam.y - VH / 2 / cam.z) * k, VW / cam.z * k, VH / cam.z * k); }
   if (!me.alive && STATE.ph === 'play'){ const s = Math.ceil((me.respawnAt - now) / 1000); ctx.fillStyle = 'rgba(23,58,94,.25)'; ctx.fillRect(0, 0, VW, VH); ctx.font = `92px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 10; ctx.strokeStyle = '#174f9e'; ctx.strokeText(Math.max(1, s), VW / 2, VH / 2); ctx.fillStyle = '#fff'; ctx.fillText(Math.max(1, s), VW / 2, VH / 2); }
-  if (!isTouch || matchMedia('(pointer:fine)').matches){ const x = mouse.sx, y = mouse.sy;
+  if (!touchMode){ const x = mouse.sx, y = mouse.sy;
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(23,58,94,.35)'; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
     if (hitMark > 0){ const s = 8 + (1 - hitMark / .3) * 6; ctx.strokeStyle = hitMarkBig ? '#ff5544' : '#fff'; ctx.lineWidth = 3.5; ctx.beginPath(); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]){ ctx.moveTo(x + a * s, y + b * s); ctx.lineTo(x + a * (s + 7), y + b * (s + 7)); } ctx.stroke(); } }
   else if (touch.id !== null){ ctx.globalAlpha = .5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(touch.ox, touch.oy, 60, 0, 7); ctx.fill(); ctx.globalAlpha = .9; ctx.beginPath(); const dx = touch.x - touch.ox, dy = touch.y - touch.oy, l = Math.min(60, hyp(dx, dy)), a = Math.atan2(dy, dx); ctx.arc(touch.ox + cos(a) * l, touch.oy + sin(a) * l, 26, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
@@ -179,7 +179,7 @@ function hud(now){
 function updCam(dt){
   let tx, ty, z = clamp(Math.min(VW / 1180, VH / 760), VW < 600 ? .6 : .5, 1.25);
   if (mode === 'play' && me){ tx = me.x; ty = me.y;
-    if (!isTouch || matchMedia('(pointer:fine)').matches){ const w = screenToWorld(mouse.sx, mouse.sy); tx += clamp(w.x - me.x, -420, 420) * .24; ty += clamp(w.y - me.y, -320, 320) * .24; }
+    if (!touchMode){ const w = screenToWorld(mouse.sx, mouse.sy); tx += clamp(w.x - me.x, -420, 420) * .24; ty += clamp(w.y - me.y, -320, 320) * .24; }
   } else { const L = actors().filter(a => a.alive); if (L.length){ tx = L.reduce((s, a) => s + a.x, 0) / L.length; ty = L.reduce((s, a) => s + a.y, 0) / L.length; } else { tx = W / 2; ty = H / 2; } z *= .9; }
   cam.z = lerp(cam.z, z, Math.min(1, dt * 3));
   const hw = VW / 2 / cam.z, hh = VH / 2 / cam.z;

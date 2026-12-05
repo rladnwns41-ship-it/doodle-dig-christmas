@@ -1,6 +1,22 @@
 /* 눈덩이 대작전 — 키보드·마우스·터치 입력, 조준 보조 */
 const KEY = {}; const mouse = { sx: innerWidth / 2, sy: innerHeight / 2, down: false, rdown: false, downAt: 0, tap: false };
-const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const isTouch = matchMedia('(pointer:coarse)').matches || matchMedia('(any-pointer:coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+// 2-in-1 laptops report a fine pointer even in tablet mode, so the mode follows the last input device used
+let touchMode = matchMedia('(pointer:coarse)').matches || (isTouch && !matchMedia('(any-pointer:fine)').matches);
+let keysPcHTML = null;
+function setTouchMode(on){
+  if (touchMode === on) return; touchMode = on;
+  if (on){ touch.id = null; mouse.down = mouse.rdown = false; } else { touch.id = null; touch.tDown = touch.roll = false; }
+  applyInputUI();
+}
+function applyInputUI(){
+  const k = $('#keysPc'); if (k){ if (keysPcHTML === null) keysPcHTML = k.innerHTML; k.innerHTML = touchMode ? '<span>왼쪽 화면 드래그 이동</span><span>큰 버튼 톡 던지기</span><span>꾹 누르면 굴리기</span><span>선물 줍고 아이템</span>' : keysPcHTML; }
+  $('#touch').classList.toggle('hide', !(touchMode && mode === 'play'));
+  document.body.classList.toggle('touchmode', touchMode);
+}
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setTouchMode(true); else if (e.pointerType === 'mouse') setTouchMode(false); }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) setTouchMode(false); }, true);
+addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT' && /^(Key[WASDER]|Arrow|Space|Digit[1-4])/.test(e.code)) setTouchMode(false); }, true);
 const touch = { id: null, ox: 0, oy: 0, x: 0, y: 0, fire: false, roll: false };
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
@@ -44,7 +60,7 @@ function readInput(){
   inp.roll = !!(KEY.Space || mouse.rdown || touch.roll || (!mit && (mHold || tHold))); inp.scoop = !!KEY.KeyR;
   inp.use = !!(mouse.use || touch.use); mouse.use = touch.use = false;
   const from = me.rolling ? ballPos(me) : me, spd = shotP(me.rolling ? me.ballR : SR).speed, rng = shotP(me.rolling ? me.ballR : SR).range + 60;
-  const touchAim = isTouch && !matchMedia('(pointer:fine)').matches;
+  const touchAim = touchMode;
   let raw = me.a, cur = null;
   if (touchAim){ raw = hyp(inp.mx, inp.my) > .2 ? Math.atan2(inp.my, inp.mx) : me.a; }
   else { cur = screenToWorld(mouse.sx, mouse.sy); raw = Math.atan2(cur.y - from.y, cur.x - from.x); }
