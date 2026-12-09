@@ -33,13 +33,17 @@ $('#room').addEventListener('blur', () => { if (!cleanCode($('#room').value)){ $
 $('#newCode').addEventListener('click', () => { play('click', .5); newMyCode(); });
 $('#invite').addEventListener('click', () => invite(cleanCode($('#room').value) || myCode));
 $('#bRoom').addEventListener('click', () => invite(curRoom));
-let toastT = 0;
-function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('off'), ms); }
+function toast(msg, ms = 3200){
+  const box = $('#toasts'), t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; box.appendChild(t);
+  while (box.children.length > 4) box.firstElementChild.remove();
+  requestAnimationFrame(() => t.classList.add('in'));
+  setTimeout(() => { t.classList.remove('in'); t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
+}
 async function invite(code){
   if (!code) return;
   const url = location.origin + location.pathname + '?room=' + encodeURIComponent(code), text = `눈덩이 대작전 같이 하자! 방 코드: ${code}`;
   if (navigator.share && touchMode){ try { await navigator.share({ title: '눈덩이 대작전', text, url }); return; } catch(e){ if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('초대 링크를 복사했어요 · 친구에게 보내주세요'); play('ok', .5); }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('초대 링크를 복사했어요'); play('ok', .5); }
   catch(e){ toast(`방 코드 ${code} — 친구에게 알려주세요`, 4000); }
 }
 $('#bots').checked = store.get('bots', true);
