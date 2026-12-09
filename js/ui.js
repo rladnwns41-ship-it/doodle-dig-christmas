@@ -13,6 +13,11 @@ const CODE_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const cleanCode = v => (v || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '').slice(0, 12);
 const makeCode = () => Array.from({ length: 5 }, () => CODE_AB[Math.random() * CODE_AB.length | 0]).join('');
 let myCode = '', invitedCode = cleanCode(QS.get('room')), curRoom = '';
+// rooms this browser created: coming back via ?room= to one of them is not an invite
+const ownRooms = () => { const v = store.get('ownRooms', []); return Array.isArray(v) ? v : []; };
+const isOwn = c => !!c && ownRooms().includes(c);
+function markOwn(c){ store.set('ownRooms', [c, ...ownRooms().filter(x => x !== c)].slice(0, 10)); }
+let ownReturn = isOwn(invitedCode); if (ownReturn) invitedCode = '';
 async function roomTaken(code){
   if (net.status !== 'on') return false;
   try { const s = await net.F.get(net.F.ref(net.db, `${ROOT}/${code}/players`)); return s.exists() && Object.keys(s.val() || {}).length > 0; } catch(e){ return false; }
@@ -25,9 +30,9 @@ function roomUI(){
   $('#rbHint').innerHTML = friend ? '참가를 누르면 친구와 같은 방에 들어가요.<br>내 방을 만들려면 칸을 비우세요.' : '친구에게 이 코드를 알려주면 같이 놀 수 있어요.<br>친구 코드를 받았다면 여기에 입력하세요.';
   $('#invite').textContent = friend ? '이 방 초대 링크 보내기' : '친구 초대 링크 보내기';
 }
-async function checkMyCode(){ await connecting; const old = myCode; if (!(await roomTaken(old)) || old !== myCode) return; myCode = await freshCode(); if (cleanCode($('#room').value) === old) $('#room').value = myCode; roomUI(); }
+async function checkMyCode(){ if (isOwn(myCode)) return; await connecting; const old = myCode; if (!(await roomTaken(old)) || old !== myCode) return; myCode = await freshCode(); if (cleanCode($('#room').value) === old) $('#room').value = myCode; roomUI(); }
 function newMyCode(){ myCode = makeCode(); $('#room').value = myCode; roomUI(); checkMyCode(); }
-myCode = makeCode(); $('#room').value = invitedCode || myCode; roomUI(); checkMyCode();
+myCode = ownReturn ? cleanCode(QS.get('room')) : makeCode(); $('#room').value = invitedCode || myCode; roomUI(); checkMyCode();
 $('#room').addEventListener('input', () => { const p = $('#room').selectionStart; $('#room').value = cleanCode($('#room').value); try { $('#room').setSelectionRange(p, p); } catch(e){} roomUI(); });
 $('#room').addEventListener('blur', () => { if (!cleanCode($('#room').value)){ $('#room').value = myCode; roomUI(); } });
 $('#newCode').addEventListener('click', () => { play('click', .5); newMyCode(); });
@@ -81,7 +86,7 @@ async function start(){
   wantBots = $('#bots').checked; store.set('nick', name); store.set('bots', wantBots); store.set('skin', skin);
   if (net.status === 'wait'){ btn.textContent = '연결 중…'; await Promise.race([connecting, new Promise(r => setTimeout(r, 6000))]); }
   let code = cleanCode($('#room').value) || myCode;
-  if (code === myCode && await roomTaken(code)){ code = myCode = await freshCode(); $('#room').value = code; }
+  if (code === myCode && !isOwn(code) && await roomTaken(code)){ code = myCode = await freshCode(); $('#room').value = code; }
   curRoom = code;
   for (const id of BOTS.keys()) net.removeActor(id);
   BOTS.clear(); REMOTES.clear(); SHOTS.clear(); PARTS.length = 0; FEED.length = 0; resetSnow();
@@ -93,6 +98,7 @@ async function start(){
   applyInputUI();
   play('start', .6);
   if (net.joined){
+    if (code === myCode) markOwn(code);
     try { history.replaceState(null, '', location.pathname + '?room=' + encodeURIComponent(code)); } catch(e){}
     $('#bRoomCode').textContent = code; $('#bRoom').classList.remove('hide');
     joinedAt = performance.now();
