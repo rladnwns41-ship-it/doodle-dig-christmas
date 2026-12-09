@@ -129,13 +129,14 @@ function aimGuide(now){
   if (noSnowT > 0){ ctx.globalAlpha = Math.min(1, noSnowT * 3); ctx.font = `16px ${FONT}`; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('눈이 없어요', me.x, me.y + 42); ctx.fillStyle = '#174f9e'; ctx.fillText('눈이 없어요', me.x, me.y + 42); ctx.globalAlpha = 1; }
 }
 function pill(x, y, w, h, fill, r = h / 2){ ctx.fillStyle = 'rgba(23,58,94,.18)'; rr(x, y + 4, w, h, r); ctx.fill(); ctx.fillStyle = fill; rr(x, y, w, h, r); ctx.fill(); }
-let MINI = null;
+let MINI = null, toolsR = 106, toolsN = 0;
+function toolsRight(){ if (--toolsN <= 0){ toolsN = 30; const t = document.getElementById('tools'); if (t && !t.classList.contains('hide')) toolsR = t.getBoundingClientRect().right; } return toolsR; }
 function hud(now){
   const sm = VW < 600, top = 12;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const bw = sm ? 58 : 78, tw = sm ? 80 : 104, cx = Math.max(VW / 2, 116 + tw / 2 + bw + 12);
-  const gp = 12; pill(cx - tw / 2 - gp - bw, top, bw, 46, TEAM.r.c, 16); pill(cx + tw / 2 + gp, top, bw, 46, TEAM.b.c, 16); pill(cx - tw / 2, top - 2, tw, 50, '#fff', 18);
-  ctx.font = `30px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(STATE.sr || 0, cx - tw / 2 - gp - bw / 2, top + 24); ctx.fillText(STATE.sb || 0, cx + tw / 2 + gp + bw / 2, top + 24);
+  const xs = VW < 400, bw = xs ? 48 : sm ? 58 : 78, tw = xs ? 70 : sm ? 80 : 104, cx = Math.max(VW / 2, toolsRight() + 10 + tw / 2 + bw + 12);
+  const gp = xs ? 6 : 12; pill(cx - tw / 2 - gp - bw, top, bw, 46, TEAM.r.c, 16); pill(cx + tw / 2 + gp, top, bw, 46, TEAM.b.c, 16); pill(cx - tw / 2, top - 2, tw, 50, '#fff', 18);
+  ctx.font = `${xs ? 24 : 30}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(STATE.sr || 0, cx - tw / 2 - gp - bw / 2, top + 24); ctx.fillText(STATE.sb || 0, cx + tw / 2 + gp + bw / 2, top + 24);
   const left = Math.max(0, (STATE.end || 0) - now), mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
   ctx.fillStyle = left < 30000 && STATE.ph === 'play' ? '#e8473d' : '#173a5e'; ctx.font = `26px ${FONT}`; ctx.fillText(STATE.ph === 'play' ? `${mm}:${String(ss).padStart(2, '0')}` : '끝!', cx, top + 22);
   ctx.globalAlpha = .55; ctx.font = `13px ${FONT}`; ctx.fillStyle = '#173a5e'; ctx.fillText(`${TARGET}점 먼저`, cx, top + 62); ctx.globalAlpha = 1;
@@ -158,7 +159,7 @@ function hud(now){
   for (const [on, k, left] of [[now < me.mitten, 'mitten', me.mitten - now], [now < me.fast, 'cocoa', me.fast - now], [me.triple > 0, 'triple', 0]]){ if (!on) continue; pill(bxx, byy + 6, 40, 40, 'rgba(255,255,255,.9)', 14); drawItemIcon(k, bxx + 20, byy + 26, 26); if (left){ ctx.strokeStyle = '#2d7fe3'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(bxx + 20, byy + 26, 18, -PI / 2, -PI / 2 + 2 * PI * clamp(left / 7000, 0, 1)); ctx.stroke(); } else { ctx.font = `14px ${FONT}`; ctx.fillStyle = '#173a5e'; ctx.textAlign = 'center'; ctx.fillText(me.triple, bxx + 32, byy + 40); } bxx += 46; }
   ctx.restore();
   { const ti = $('#tItem'); if (touchUI){ const want = me.item || ''; if (ti.dataset.k !== want){ ti.dataset.k = want; ti.classList.toggle('hide', !want); ti.innerHTML = ''; if (want){ const c = document.createElement('canvas'); c.width = c.height = 64; const s = ctx; ctx = c.getContext('2d'); drawItemIcon(want, 32, 32, 48); ctx = s; ti.appendChild(c); } } } }
-  let fy = sm ? 84 : 14; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
+  let fy = sm ? 120 : 14; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
   for (const f of FEED){ f.t -= 1 / 60; if (f.t <= 0) continue; ctx.globalAlpha = Math.min(1, f.t); const wa = f.wa ?? (f.wa = ctx.measureText(f.a).width), wb = f.wb ?? (f.wb = ctx.measureText(f.b).width), w = wa + wb + 64, x = VW - w - 14;
     pill(x, fy, w, 32, 'rgba(255,255,255,.9)', 12); ctx.fillStyle = TEAM[f.at].d; ctx.fillText(f.a, x + 12, fy + 17); ctx.drawImage(BALL, x + 18 + wa, fy + 6 + (f.big ? -2 : 2), f.big ? 24 : 18, f.big ? 24 : 18); ctx.fillStyle = TEAM[f.bt].d; ctx.fillText(f.b, x + 52 + wa, fy + 17); fy += 38; }
   ctx.globalAlpha = 1;

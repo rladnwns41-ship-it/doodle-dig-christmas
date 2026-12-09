@@ -8,7 +8,40 @@ drawSkin = drawSkinFront; drawSkin();
 $('#sPrev').addEventListener('click', () => { skin = (skin + SKINS.length - 1) % SKINS.length; drawSkin(); play('click', .5); });
 $('#sNext').addEventListener('click', () => { skin = (skin + 1) % SKINS.length; drawSkin(); play('click', .5); });
 $('#nick').value = store.get('nick', '');
-$('#room').value = (QS.get('room') || store.get('room', 'XMAS')).toUpperCase();
+/* room code: a fresh, unused code per visit; an invite link (?room=) joins the friend's room */
+const CODE_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const cleanCode = v => (v || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '').slice(0, 12);
+const makeCode = () => Array.from({ length: 5 }, () => CODE_AB[Math.random() * CODE_AB.length | 0]).join('');
+let myCode = '', invitedCode = cleanCode(QS.get('room')), curRoom = '';
+async function roomTaken(code){
+  if (net.status !== 'on') return false;
+  try { const s = await net.F.get(net.F.ref(net.db, `${ROOT}/${code}/players`)); return s.exists() && Object.keys(s.val() || {}).length > 0; } catch(e){ return false; }
+}
+async function freshCode(){ let c = makeCode(); for (let i = 0; i < 6 && await roomTaken(c); i++) c = makeCode(); return c; }
+function roomUI(){
+  const v = cleanCode($('#room').value), friend = !!v && v !== myCode, box = $('#roombox');
+  box.classList.toggle('invited', friend);
+  $('#rbLabel').textContent = friend ? (v === invitedCode ? '친구 방에 초대됐어요!' : '친구 방 코드') : '내 방 코드';
+  $('#rbHint').innerHTML = friend ? '참가를 누르면 친구와 같은 방에 들어가요.<br>내 방을 만들려면 칸을 비우세요.' : '친구에게 이 코드를 알려주면 같이 놀 수 있어요.<br>친구 코드를 받았다면 여기에 입력하세요.';
+  $('#invite').textContent = friend ? '이 방 초대 링크 보내기' : '친구 초대 링크 보내기';
+}
+async function checkMyCode(){ await connecting; const old = myCode; if (!(await roomTaken(old)) || old !== myCode) return; myCode = await freshCode(); if (cleanCode($('#room').value) === old) $('#room').value = myCode; roomUI(); }
+function newMyCode(){ myCode = makeCode(); $('#room').value = myCode; roomUI(); checkMyCode(); }
+myCode = makeCode(); $('#room').value = invitedCode || myCode; roomUI(); checkMyCode();
+$('#room').addEventListener('input', () => { const p = $('#room').selectionStart; $('#room').value = cleanCode($('#room').value); try { $('#room').setSelectionRange(p, p); } catch(e){} roomUI(); });
+$('#room').addEventListener('blur', () => { if (!cleanCode($('#room').value)){ $('#room').value = myCode; roomUI(); } });
+$('#newCode').addEventListener('click', () => { play('click', .5); newMyCode(); });
+$('#invite').addEventListener('click', () => invite(cleanCode($('#room').value) || myCode));
+$('#bRoom').addEventListener('click', () => invite(curRoom));
+let toastT = 0;
+function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('off'), ms); }
+async function invite(code){
+  if (!code) return;
+  const url = location.origin + location.pathname + '?room=' + encodeURIComponent(code), text = `눈덩이 대작전 같이 하자! 방 코드: ${code}`;
+  if (navigator.share && touchMode){ try { await navigator.share({ title: '눈덩이 대작전', text, url }); return; } catch(e){ if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('초대 링크를 복사했어요 · 친구에게 보내주세요'); play('ok', .5); }
+  catch(e){ toast(`방 코드 ${code} — 친구에게 알려주세요`, 4000); }
+}
 $('#bots').checked = store.get('bots', true);
 applyInputUI();
 $('#go').addEventListener('click', start);
@@ -17,7 +50,7 @@ $('#bMute').addEventListener('click', () => setMute(!muted));
 $('#bMenu').addEventListener('click', toggleMenu);
 $('#mResume').addEventListener('click', toggleMenu);
 $('#mLeave').addEventListener('click', () => location.reload());
-function toggleMenu(){ const m = $('#menu'); m.classList.toggle('hide'); $('#menuRoom').textContent = `방 ${net.base.split('/')[1] || '연습'} · ${net.joined ? '온라인' : '오프라인'}`; mouse.down = false; }
+function toggleMenu(){ const m = $('#menu'); m.classList.toggle('hide'); $('#menuRoom').textContent = net.joined ? `방 ${curRoom} · 친구에게 코드를 알려주면 같이 할 수 있어요` : '오프라인 연습 중'; mouse.down = false; }
 function headCanvas(p){ const c = document.createElement('canvas'); c.width = c.height = 68; const x = c.getContext('2d'); x.fillStyle = TEAM[p.team].l; x.beginPath(); x.arc(34, 34, 33, 0, 7); x.fill(); x.save(); x.beginPath(); x.arc(34, 34, 33, 0, 7); x.clip(); const im = IMG[`f${p.skin}`], s = 74 / (im.width * .6); x.drawImage(im, 34 - im.width * s / 2, 6, im.width * s, im.height * s); x.restore(); return c; }
 function rowsHTML(list){ return list.map((p, i) => `<div class="row${p === me ? ' me' : ''}" data-i="${i}"><span></span><span style="color:${TEAM[p.team].d}">${esc(p.n)}</span><span class="k">❄ ${p.k}</span><span class="dd">${p.d}</span></div>`).join(''); }
 function fillRows(el, list){ el.innerHTML = rowsHTML(list); el.querySelectorAll('.row').forEach((r, i) => r.firstChild.replaceWith(headCanvas(list[i]))); }
@@ -41,9 +74,11 @@ function showEnd(){
 async function start(){
   const btn = $('#go'); if (btn.disabled) return; btn.disabled = true; unlock();
   const name = clean($('#nick').value) || ('눈사람' + (Math.random() * 900 + 100 | 0)); $('#nick').value = name;
-  const code = (($('#room').value || 'XMAS').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '') || 'XMAS').slice(0, 12);
-  wantBots = $('#bots').checked; store.set('nick', name); store.set('room', code); store.set('bots', wantBots); store.set('skin', skin);
+  wantBots = $('#bots').checked; store.set('nick', name); store.set('bots', wantBots); store.set('skin', skin);
   if (net.status === 'wait'){ btn.textContent = '연결 중…'; await Promise.race([connecting, new Promise(r => setTimeout(r, 6000))]); }
+  let code = cleanCode($('#room').value) || myCode;
+  if (code === myCode && await roomTaken(code)){ code = myCode = await freshCode(); $('#room').value = code; }
+  curRoom = code;
   for (const id of BOTS.keys()) net.removeActor(id);
   BOTS.clear(); REMOTES.clear(); SHOTS.clear(); PARTS.length = 0; FEED.length = 0; resetSnow();
   me = newActor({ id: uid(), n: name, skin, team: 'r', j: Date.now() });
@@ -53,4 +88,11 @@ async function start(){
   $('#lobby').classList.add('hide'); $('#credit').classList.add('hide'); $('#tools').classList.remove('hide'); document.body.classList.add('playing');
   applyInputUI();
   play('start', .6);
+  if (net.joined){
+    try { history.replaceState(null, '', location.pathname + '?room=' + encodeURIComponent(code)); } catch(e){}
+    $('#bRoomCode').textContent = code; $('#bRoom').classList.remove('hide');
+    joinedAt = performance.now();
+    setTimeout(() => { const others = [...REMOTES.values()].filter(r => !r.isBot).length; toast(others ? `방 ${code} · ${others}명과 함께 시작해요` : `방 ${code} · 위의 방 코드를 눌러 친구를 초대하세요`, 4200); }, 900);
+  }
 }
+let joinedAt = 0;

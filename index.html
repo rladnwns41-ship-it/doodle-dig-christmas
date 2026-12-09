@@ -9,32 +9,33 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <meta name="description" content="눈을 굴려 큰 눈덩이로! 크리스마스 실시간 눈싸움">
 <meta name="theme-color" content="#2d7fe3">
-<link rel="stylesheet" href="css/base.css?v=1">
-<link rel="stylesheet" href="css/lobby.css?v=1">
-<link rel="stylesheet" href="css/overlay.css?v=1">
-<link rel="stylesheet" href="css/controls.css?v=1">
-<link rel="preload" href="assets/atlas.png?v=1" as="image">
-<link rel="preload" href="assets/manifest.json?v=1" as="fetch" crossorigin>
-<link rel="preload" href="js/config.js?v=1" as="script">
-<link rel="preload" href="js/assets.js?v=1" as="script">
-<link rel="preload" href="js/audio.js?v=1" as="script">
-<link rel="preload" href="js/snow.js?v=1" as="script">
-<link rel="preload" href="js/map.js?v=1" as="script">
-<link rel="preload" href="js/state.js?v=1" as="script">
-<link rel="preload" href="js/input.js?v=1" as="script">
-<link rel="preload" href="js/sim.js?v=1" as="script">
-<link rel="preload" href="js/events.js?v=1" as="script">
-<link rel="preload" href="js/bots.js?v=1" as="script">
-<link rel="preload" href="js/net.js?v=1" as="script">
-<link rel="preload" href="js/render.js?v=1" as="script">
-<link rel="preload" href="js/ui.js?v=1" as="script">
-<link rel="preload" href="js/main.js?v=1" as="script">
+<link rel="stylesheet" href="css/base.css?v=2">
+<link rel="stylesheet" href="css/lobby.css?v=2">
+<link rel="stylesheet" href="css/overlay.css?v=2">
+<link rel="stylesheet" href="css/controls.css?v=2">
+<link rel="preload" href="assets/atlas.png?v=2" as="image">
+<link rel="preload" href="assets/manifest.json?v=2" as="fetch" crossorigin>
+<link rel="preload" href="js/config.js?v=2" as="script">
+<link rel="preload" href="js/assets.js?v=2" as="script">
+<link rel="preload" href="js/audio.js?v=2" as="script">
+<link rel="preload" href="js/snow.js?v=2" as="script">
+<link rel="preload" href="js/map.js?v=2" as="script">
+<link rel="preload" href="js/state.js?v=2" as="script">
+<link rel="preload" href="js/input.js?v=2" as="script">
+<link rel="preload" href="js/sim.js?v=2" as="script">
+<link rel="preload" href="js/events.js?v=2" as="script">
+<link rel="preload" href="js/bots.js?v=2" as="script">
+<link rel="preload" href="js/net.js?v=2" as="script">
+<link rel="preload" href="js/render.js?v=2" as="script">
+<link rel="preload" href="js/ui.js?v=2" as="script">
+<link rel="preload" href="js/main.js?v=2" as="script">
 </head>
   <body>
 <canvas id="cv"></canvas><div id="vig"></div>
 
 <div id="tools" class="hide">
   <button id="bMute" aria-label="소리 켜기/끄기"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="mWave" d="M16 9c1.5 1.5 1.5 4.5 0 6M18.5 6.5c3 3 3 8 0 11"/></svg></button>
+  <button id="bRoom" class="roomchip hide" aria-label="친구 초대 링크 복사"><span id="bRoomCode"></span><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9 15.8 7.1M8.2 13.1l7.6 3.8"/></svg></button>
   <button id="bMenu" aria-label="메뉴"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
 </div>
 
@@ -48,7 +49,12 @@
     </div>
     <div class="field">
       <input id="nick" maxlength="10" placeholder="닉네임" autocomplete="off" spellcheck="false">
-      <input id="room" maxlength="12" placeholder="방" autocomplete="off" spellcheck="false" aria-label="방 코드">
+    </div>
+    <div class="roombox" id="roombox">
+      <div class="rb-top"><span class="rb-label" id="rbLabel">내 방 코드</span><button class="rb-mini" id="newCode">새 코드</button></div>
+      <input id="room" class="rb-code" maxlength="12" autocomplete="off" spellcheck="false" aria-label="방 코드" inputmode="text">
+      <div class="rb-hint" id="rbHint">친구에게 이 코드를 알려주면 같이 놀 수 있어요.<br>친구 코드를 받았다면 여기에 입력하세요.</div>
+      <button class="rb-share" id="invite">친구 초대 링크 보내기</button>
     </div>
     <label class="tog"><input type="checkbox" id="bots" checked><span class="sw"></span>빈자리는 봇이 채워요</label>
     <button id="go">참가!</button>
@@ -63,9 +69,10 @@
 <div id="board" class="ov hide"><div class="bcols"><div class="bcol"><h3 style="background:var(--r)">레드</h3><div class="rows" id="bR"></div></div><div class="bcol"><h3 style="background:var(--b)">블루</h3><div class="rows" id="bB"></div></div></div></div>
 <div id="menu" class="ov hide"><div class="card"><div style="font-size:30px">잠깐 멈춤</div><div style="opacity:.7;margin-top:4px" id="menuRoom"></div><button class="mbtn" id="mResume">계속하기</button><button class="mbtn red" id="mLeave">나가기</button></div></div>
 <div id="touch" class="hide"><button class="tb" id="tEmo" aria-label="감정"></button><button class="tb" id="tRoll" aria-label="굴리기"></button><button class="tb" id="tThrow" aria-label="던지기"></button><button class="tb hide" id="tItem" aria-label="아이템 쓰기"></button></div>
+<div class="toast off" id="toast" role="status" aria-live="polite"></div>
 <div class="credit" id="credit">그래픽·효과음: Kenney.nl (CC0) · 음악: 3xBlast (CC0)</div>
 
-<script src="js/boot.js?v=1" defer></script>
+<script src="js/boot.js?v=2" defer></script>
 <script src="https://ad47.onrender.com/ad.js" defer></script>
 </body>
 </html>

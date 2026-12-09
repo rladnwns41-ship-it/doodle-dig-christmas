@@ -11,3 +11,9 @@
 #touch .tb canvas{width:60%;height:60%}
 .card.pop{animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#tools .roomchip{width:auto;padding:0 12px;gap:6px;display:flex;align-items:center;font-size:18px;color:var(--ink);letter-spacing:2px}
+#tools .roomchip svg{width:18px;height:18px}
+.toast{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(23,58,94,.92);color:#fff;padding:10px 18px;border-radius:16px;font-size:17px;line-height:1.35;z-index:30;pointer-events:none;transition:opacity .3s,transform .3s;max-width:min(92vw,520px);text-align:center;box-shadow:0 6px 0 rgba(23,58,94,.2)}
+.toast.off{opacity:0;transform:translate(-50%,-10px)}
+@media (max-width:479px){#tools .roomchip{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top))}}
+body.touchmode .toast{top:auto;bottom:calc(170px + env(safe-area-inset-bottom))}

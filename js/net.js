@@ -56,7 +56,7 @@ async function joinOnline(code){
   const pRef = D.ref(db, `${net.base}/players`);
   const up = (s) => onPlayer(s.key, s.val());
   D.onChildAdded(pRef, up); D.onChildChanged(pRef, up);
-  D.onChildRemoved(pRef, s => { if (s.key === me.id && net.joined){ D.set(meRef, ser(me)); D.onDisconnect(meRef).remove(); return; } REMOTES.delete(s.key); });
+  D.onChildRemoved(pRef, s => { if (s.key === me.id && net.joined){ D.set(meRef, ser(me)); D.onDisconnect(meRef).remove(); return; } const gone = REMOTES.get(s.key); if (gone && !gone.isBot && mode === 'play') toast(`${gone.n} 님이 나갔어요`); REMOTES.delete(s.key); });
   D.onValue(D.ref(db, `${net.base}/items`), s => { const v = s.val() || {}; for (const id of [...ITEMS.keys()]) if (!(id in v)) ITEMS.delete(id); for (const id in v){ const o = v[id]; if (!o || typeof o.x !== 'number') continue; if (!ITEMS.has(id)) ITEMS.set(id, { id, x: o.x, y: o.y, k: ITEMK.includes(o.k) ? o.k : 'triple', b: ['t42','t46','t50'].includes(o.b) ? o.b : 't42' }); } });
   D.onValue(D.ref(db, `${net.base}/state`), s => { const v = s.val(); if (v){ STATE = { ...STATE, ...v }; onState(); } });
   D.onChildAdded(D.query(D.ref(db, `${net.base}/ev`), D.orderByChild('t'), D.startAt(now - 1500)), s => { const e = s.val(); if (!e || seen.has(e.id)) return; seen.add(e.id); handle(e); });
@@ -66,7 +66,7 @@ const INTERP = 100;
 function onPlayer(id, v){
   if (!v || (me && id === me.id) || BOTS.has(id)) return;
   let r = REMOTES.get(id);
-  if (!r){ r = newActor({ id }); REMOTES.set(id, r); r.x = v.x; r.y = v.y; r.a = v.a || 0; r.f = v.f || 0; }
+  if (!r){ r = newActor({ id }); REMOTES.set(id, r); r.x = v.x; r.y = v.y; r.a = v.a || 0; r.f = v.f || 0; if (!v.b && mode === 'play' && typeof joinedAt === 'number' && joinedAt && performance.now() - joinedAt > 1500){ toast(`${clean(v.n) || '친구'} 님이 들어왔어요`); play('ok', .5, 1.2); } }
   const wasAlive = r.alive;
   Object.assign(r, { n: clean(v.n) || '눈사람', skin: clamp(v.s | 0, 0, SKINS.length - 1), team: v.tm === 'b' ? 'b' : 'r', hp: v.hp, alive: !!v.al, k: v.k | 0, d: v.d | 0, shield: v.sh || 0, j: v.j || 0, isBot: !!v.b, ammo: v.am | 0, scoopT: v.sc ? .1 : 0, stun: v.st || 0, mitten: v.mt || 0, fast: v.fs || 0, item: ITEMK.includes(v.it) ? v.it : null, triple: v.tr | 0, nb: !!v.nb });
   if (!v.r && r.rolling){ r.rolling = false; r.ballR = 0; }
