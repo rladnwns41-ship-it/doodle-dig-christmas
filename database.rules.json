@@ -16,21 +16,38 @@
           }
         },
         "ev": {
-          ".indexOn": ["t"],
+          ".indexOn": [
+            "t"
+          ],
           "$eid": {
             ".write": "$eid.length <= 60",
             ".validate": "newData.hasChildren(['k', 't']) && newData.child('k').isString() && newData.child('k').val().length <= 8 && newData.child('t').isNumber()"
-          }
+          },
+          ".write": "!newData.exists()"
         },
         "state": {
           ".write": true,
-          "ph": { ".validate": "newData.val() == 'play' || newData.val() == 'end'" },
-          "sr": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
-          "sb": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
-          "rd": { ".validate": "newData.isNumber()" },
-          "end": { ".validate": "newData.isNumber()" },
-          "bots": { ".validate": "newData.isBoolean()" },
-          "win": { ".validate": "newData.val() == 'r' || newData.val() == 'b' || newData.val() == 't'" }
+          "ph": {
+            ".validate": "newData.val() == 'play' || newData.val() == 'end'"
+          },
+          "sr": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+          },
+          "sb": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+          },
+          "rd": {
+            ".validate": "newData.isNumber()"
+          },
+          "end": {
+            ".validate": "newData.isNumber()"
+          },
+          "bots": {
+            ".validate": "newData.isBoolean()"
+          },
+          "win": {
+            ".validate": "newData.val() == 'r' || newData.val() == 'b' || newData.val() == 't'"
+          }
         },
         "items": {
           ".write": true,

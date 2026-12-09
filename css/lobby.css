@@ -11,10 +11,8 @@
 #lobby{overflow-y:auto;align-items:safe center}
 .roombox{margin:6px 0 4px;padding:12px 14px 14px;border-radius:20px;background:#eef6ff;border:3px dashed #9cc2df;text-align:center}
 .roombox.invited{background:#eafaf0;border-color:#3dbb6e}
-.rb-top{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:#174f9e}
+.rb-top{display:flex;justify-content:center;align-items:center;font-size:16px;color:#174f9e}
 .roombox.invited .rb-top{color:#1f7a45}
-.rb-mini{font-size:14px;padding:4px 12px;min-height:34px;border-radius:10px;background:#fff;box-shadow:0 2px 0 #a9c9e2}
-.roombox.invited .rb-mini{visibility:hidden}
 .rb-code{width:100%;height:62px;margin:6px 0;border:0;border-radius:14px;background:#fff;font:inherit;font-size:36px;letter-spacing:6px;text-align:center;color:var(--ink);text-transform:uppercase;box-shadow:inset 0 -4px 0 rgba(23,58,94,.07)}
 .rb-code:focus{outline:3px solid #ffd54a}
 .rb-hint{font-size:14px;line-height:1.4;opacity:.8}

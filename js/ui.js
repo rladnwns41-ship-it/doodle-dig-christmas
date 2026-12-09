@@ -18,11 +18,34 @@ const ownRooms = () => { const v = store.get('ownRooms', []); return Array.isArr
 const isOwn = c => !!c && ownRooms().includes(c);
 function markOwn(c){ store.set('ownRooms', [c, ...ownRooms().filter(x => x !== c)].slice(0, 10)); }
 let ownReturn = isOwn(invitedCode); if (ownReturn) invitedCode = '';
-async function roomTaken(code){
-  if (net.status !== 'on') return false;
-  try { const s = await net.F.get(net.F.ref(net.db, `${ROOT}/${code}/players`)); return s.exists() && Object.keys(s.val() || {}).length > 0; } catch(e){ return false; }
+const CLIENT = uid();
+let reserved = '', claiming = null;
+const stRef = c => net.F.ref(net.db, `${ROOT}/${c}/state`);
+// a room is alive while its host heartbeat (hb) or the creator's lobby heartbeat (res) is recent
+const roomAlive = st => !!st && srvNow() - Math.max(st.hb || 0, st.res || 0) < 15000;
+// atomically claim a code: the transaction only commits if no live room is using it, so two people can never hold the same code
+async function reserve(c, mine){
+  let ok = false;
+  try {
+    const r = await net.F.runTransaction(stRef(c), cur => {
+      if (cur && roomAlive(cur) && !(mine && cur.own === CLIENT)){ ok = false; return; }
+      ok = true; return { rd: 0, own: CLIENT, res: srvNow() };
+    });
+    ok = ok && (!r || r.committed !== false);
+  } catch(e){ ok = false; }
+  if (ok){ reserved = c; net.F.onDisconnect(stRef(c)).remove().catch(() => {}); net.F.remove(net.F.ref(net.db, `${ROOT}/${c}/items`)).catch(() => {}); }
+  return ok;
 }
-async function freshCode(){ let c = makeCode(); for (let i = 0; i < 6 && await roomTaken(c); i++) c = makeCode(); return c; }
+async function claimMyCode(){
+  await connecting;
+  if (net.status !== 'on') return;
+  if (ownReturn){ try { if (roomAlive((await net.F.get(stRef(myCode))).val())) return; } catch(e){} if (await reserve(myCode, true)) return; }
+  for (let i = 0; i < 30; i++){
+    if (await reserve(myCode, false)) return;
+    const old = myCode; myCode = makeCode(); if (cleanCode($('#room').value) === old) $('#room').value = myCode; roomUI();
+  }
+}
+setInterval(() => { if (reserved && mode !== 'play' && net.status === 'on') net.F.update(stRef(reserved), { res: srvNow() }).catch(() => {}); }, 5000);
 function roomUI(){
   const v = cleanCode($('#room').value), friend = !!v && v !== myCode, box = $('#roombox');
   box.classList.toggle('invited', friend);
@@ -30,12 +53,9 @@ function roomUI(){
   $('#rbHint').innerHTML = friend ? '참가를 누르면 친구와 같은 방에 들어가요.<br>내 방을 만들려면 칸을 비우세요.' : '친구에게 이 코드를 알려주면 같이 놀 수 있어요.<br>친구 코드를 받았다면 여기에 입력하세요.';
   $('#invite').textContent = friend ? '이 방 초대 링크 보내기' : '친구 초대 링크 보내기';
 }
-async function checkMyCode(){ if (isOwn(myCode)) return; await connecting; const old = myCode; if (!(await roomTaken(old)) || old !== myCode) return; myCode = await freshCode(); if (cleanCode($('#room').value) === old) $('#room').value = myCode; roomUI(); }
-function newMyCode(){ myCode = makeCode(); $('#room').value = myCode; roomUI(); checkMyCode(); }
-myCode = ownReturn ? cleanCode(QS.get('room')) : makeCode(); $('#room').value = invitedCode || myCode; roomUI(); checkMyCode();
+myCode = ownReturn ? cleanCode(QS.get('room')) : makeCode(); $('#room').value = invitedCode || myCode; roomUI(); claiming = claimMyCode();
 $('#room').addEventListener('input', () => { const p = $('#room').selectionStart; $('#room').value = cleanCode($('#room').value); try { $('#room').setSelectionRange(p, p); } catch(e){} roomUI(); });
 $('#room').addEventListener('blur', () => { if (!cleanCode($('#room').value)){ $('#room').value = myCode; roomUI(); } });
-$('#newCode').addEventListener('click', () => { play('click', .5); newMyCode(); });
 $('#invite').addEventListener('click', () => invite(cleanCode($('#room').value) || myCode));
 $('#bRoom').addEventListener('click', () => invite(curRoom));
 function toast(msg, ms = 3200){
@@ -86,7 +106,10 @@ async function start(){
   wantBots = $('#bots').checked; store.set('nick', name); store.set('bots', wantBots); store.set('skin', skin);
   if (net.status === 'wait'){ btn.textContent = '연결 중…'; await Promise.race([connecting, new Promise(r => setTimeout(r, 6000))]); }
   let code = cleanCode($('#room').value) || myCode;
-  if (code === myCode && !isOwn(code) && await roomTaken(code)){ code = myCode = await freshCode(); $('#room').value = code; }
+  if (net.status === 'on'){
+    if (code === myCode){ await Promise.race([claiming, new Promise(r => setTimeout(r, 6000))]); code = myCode; $('#room').value = code; }
+    else if (reserved){ const r = reserved; reserved = ''; net.F.onDisconnect(stRef(r)).cancel().catch(() => {}); net.F.remove(stRef(r)).catch(() => {}); }
+  }
   curRoom = code;
   for (const id of BOTS.keys()) net.removeActor(id);
   BOTS.clear(); REMOTES.clear(); SHOTS.clear(); PARTS.length = 0; FEED.length = 0; resetSnow();
@@ -102,7 +125,7 @@ async function start(){
     try { history.replaceState(null, '', location.pathname + '?room=' + encodeURIComponent(code)); } catch(e){}
     $('#bRoomCode').textContent = code; $('#bRoom').classList.remove('hide');
     joinedAt = performance.now();
-    setTimeout(() => { const others = [...REMOTES.values()].filter(r => !r.isBot).length; toast(others ? `방 ${code} · ${others}명과 함께 시작해요` : `방 ${code} · 위의 방 코드를 눌러 친구를 초대하세요`, 4200); }, 900);
+    setTimeout(() => { const others = liveRemotes().filter(r => !r.isBot).length; toast(others ? `방 ${code} · ${others}명과 함께 시작해요` : `방 ${code} · 위의 방 코드를 눌러 친구를 초대하세요`, 4200); }, 900);
   }
 }
 let joinedAt = 0;

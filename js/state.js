@@ -9,7 +9,9 @@ const cam = { x: W / 2, y: H / 2, z: 1 };
 
 function newActor(o){ return Object.assign({ id: '', n: '', skin: 0, team: 'r', x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, a: 0, f: 0, hp: 100, ammo: MAXAMMO, rolling: false, ballR: 0, ballRot: 0, rollAcc: 0, alive: true, respawnAt: 0, shield: 0, stun: 0, k: 0, d: 0, cd: 0, scoopT: 0, hurtAt: 0, flash: 0, stepAcc: 0, stepSide: 1, emo: null, emoT: 0, isBot: false, j: 0, buf: [], pvx: 0, pvy: 0, deadAt: 0, item: null, triple: 0, mitten: 0, fast: 0, lock: null }, o); }
 const locals = () => me && mode === 'play' ? [me, ...BOTS.values()] : [...BOTS.values()];
-let ACT = null; const actors = () => ACT || [...locals(), ...REMOTES.values()];
+// a remote that has not updated for 4s (closed tab, backgrounded phone) is treated as gone
+const liveRemotes = () => { const t = performance.now(); return [...REMOTES.values()].filter(r => t - (r.seen || 0) < 4000); };
+let ACT = null; const actors = () => ACT || [...locals(), ...liveRemotes()];
 const findActor = id => (me && me.id === id) ? me : BOTS.get(id) || REMOTES.get(id);
 const ballPos = p => ({ x: p.x + cos(p.f) * (PR + p.ballR), y: p.y + sin(p.f) * (PR + p.ballR) });
 function shotP(s){ const t = clamp((s - SR) / (MAXR - SR), 0, 1), roll = t >= .45, small = s <= SR + .5;

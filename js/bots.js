@@ -35,8 +35,10 @@ function botThink(b, dt){
 }
 function fillBots(){
   ACT = null;
+  const pn = performance.now();
+  for (const r of [...REMOTES.values()]) if (r.isBot && pn - (r.seen || 0) > 5000){ net.removeActor(r.id); REMOTES.delete(r.id); }
   const humans = actors().filter(a => !a.isBot).length;
-  const off = mode === 'play' && (!wantBots || [...REMOTES.values()].some(r => !r.isBot && r.nb));
+  const off = mode === 'play' && (!wantBots || liveRemotes().some(r => !r.isBot && r.nb));
   const target = off ? 0 : Math.max(0, FILL - humans);
   const cnt = t => actors().filter(a => a.team === t).length;
   let guard = 12;
@@ -45,10 +47,21 @@ function fillBots(){
   const r = cnt('r'), bl = cnt('b');
   if (Math.abs(r - bl) >= 2){ const big = r > bl ? 'r' : 'b', b = [...BOTS.values()].find(x => x.team === big); if (b){ b.team = big === 'r' ? 'b' : 'r'; respawn(b); } }
 }
-function isHost(){ if (!net.joined) return true; const hs = [me, ...[...REMOTES.values()].filter(r => !r.isBot)].sort((a, b) => (a.j - b.j) || (a.id < b.id ? -1 : 1)); return hs[0] === me; }
+function isHost(){ return !net.joined || STATE.host === me.id; }
+let lastHb = 0, lastClaim = 0, soloOD = null;
+// host keeps a 1s heartbeat in state; if it stops for 3.5s (left, crashed, tab in background) anyone takes over atomically
+function hostWatch(){
+  const now = srvNow(), pn = performance.now();
+  if (STATE.host === me.id){ if (pn - lastHb > 1000){ lastHb = pn; net.setState({ hb: now }); } }
+  else if ((!STATE.host || now - (STATE.hb || 0) > 3500) && pn - lastClaim > 1000){ lastClaim = pn; net.claimHost(); }
+  // whoever is last in the room arranges for the room data to be deleted when they disconnect
+  const solo = !liveRemotes().some(r => !r.isBot);
+  if (solo !== soloOD){ soloOD = solo; net.soloCleanup(solo); }
+}
 let hostT = 0;
 function hostTick(dt){
   hostT -= dt; if (hostT > 0) return; hostT = .25;
+  if (net.joined) hostWatch();
   if (!isHost()){ if (BOTS.size){ for (const id of BOTS.keys()) net.removeActor(id); BOTS.clear(); } return; }
   const now = srvNow();
   if (!STATE.rd){ net.setState({ ph: 'play', end: now + ROUND, sr: 0, sb: 0, rd: 1, bots: wantBots, win: null }); return; }

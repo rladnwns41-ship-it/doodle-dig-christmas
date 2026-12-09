@@ -14,6 +14,14 @@ const net = {
     try { await this.F.runTransaction(this.F.ref(this.db, `${this.base}/items/${id}`), cur => { if (cur === null){ got = false; return; } got = true; return null; }); } catch(e){ return false; }
     if (got) ITEMS.delete(id); return got;
   },
+  claimHost(){
+    if (!this.joined) return; const now = srvNow();
+    this.F.runTransaction(this.F.ref(this.db, `${this.base}/state`), cur => { cur = cur || { rd: 0 }; if (cur.host && cur.host !== me.id && now - (cur.hb || 0) < 3500) return; cur.host = me.id; cur.hb = now; return cur; }).catch(() => {});
+  },
+  soloCleanup(on){
+    if (!this.joined) return;
+    for (const p of ['state', 'items', 'ev']){ const od = this.F.onDisconnect(this.F.ref(this.db, `${this.base}/${p}`)); (on ? od.remove() : od.cancel()).catch(() => {}); }
+  },
   setState(o){ if (!this.joined){ Object.assign(STATE, o); onState(); return; } this.F.update(this.F.ref(this.db, `${this.base}/state`), o).catch(() => {}); }
 };
 const ser = p => ({ n: p.n, s: p.skin, tm: p.team, x: Math.round(p.x), y: Math.round(p.y), a: +p.a.toFixed(2), f: +p.f.toFixed(2), hp: Math.round(p.hp), r: p.rolling ? +p.ballR.toFixed(1) : 0, al: p.alive ? 1 : 0, k: p.k, d: p.d, sh: p.shield, j: p.j, b: p.isBot ? 1 : 0, am: p.ammo, sc: p.scoopT > 0 ? 1 : 0, st: p.stun, mt: p.mitten || 0, fs: p.fast || 0, it: p.item || null, tr: p.triple | 0, nb: !p.isBot && p === me && !wantBots ? 1 : 0, vx: Math.round(p.alive ? p.vx + p.kx : 0), vy: Math.round(p.alive ? p.vy + p.ky : 0), t: srvNow() });
@@ -42,9 +50,12 @@ const connecting = connect();
 async function joinOnline(code){
   const D = net.F, db = net.db; net.base = `${ROOT}/${code}`;
   const ps = (await D.get(D.ref(db, `${net.base}/players`))).val() || {};
-  const st = (await D.get(D.ref(db, `${net.base}/state`))).val();
+  let st = (await D.get(D.ref(db, `${net.base}/state`))).val();
   const now = srvNow();
-  const live = Object.values(ps).filter(p => p && p.al !== undefined);
+  soloOD = null;
+  const live = Object.values(ps).filter(p => p && p.al !== undefined && typeof p.t === 'number' && now - p.t < 10000);
+  // leftover data from a room everyone abandoned: wipe it and start fresh
+  if (st && !live.length && !roomAlive(st) && st.own !== CLIENT){ await D.remove(D.ref(db, `${net.base}/state`)).catch(() => {}); await D.remove(D.ref(db, `${net.base}/items`)).catch(() => {}); st = null; }
   const cnt = t => live.filter(p => p.tm === t && !p.b).length * 10 + live.filter(p => p.tm === t).length;
   me.team = cnt('r') <= cnt('b') ? 'r' : 'b'; me.j = now;
   if (st){ STATE = { ...STATE, ...st }; } else { STATE = { ph: 'play', end: 0, sr: 0, sb: 0, rd: 0, bots: wantBots }; }
@@ -58,7 +69,7 @@ async function joinOnline(code){
   D.onChildAdded(pRef, up); D.onChildChanged(pRef, up);
   D.onChildRemoved(pRef, s => { if (s.key === me.id && net.joined){ D.set(meRef, ser(me)); D.onDisconnect(meRef).remove(); return; } const gone = REMOTES.get(s.key); if (gone && !gone.isBot && mode === 'play') toast(`${gone.n} 님이 나갔어요`); REMOTES.delete(s.key); });
   D.onValue(D.ref(db, `${net.base}/items`), s => { const v = s.val() || {}; for (const id of [...ITEMS.keys()]) if (!(id in v)) ITEMS.delete(id); for (const id in v){ const o = v[id]; if (!o || typeof o.x !== 'number') continue; if (!ITEMS.has(id)) ITEMS.set(id, { id, x: o.x, y: o.y, k: ITEMK.includes(o.k) ? o.k : 'triple', b: ['t42','t46','t50'].includes(o.b) ? o.b : 't42' }); } });
-  D.onValue(D.ref(db, `${net.base}/state`), s => { const v = s.val(); if (v){ STATE = { ...STATE, ...v }; onState(); } });
+  D.onValue(D.ref(db, `${net.base}/state`), s => { const v = s.val(); if (v){ STATE = { ...STATE, ...v }; onState(); } else if (net.joined){ STATE.host = null; STATE.hb = 0; STATE.rd = 0; } });
   D.onChildAdded(D.query(D.ref(db, `${net.base}/ev`), D.orderByChild('t'), D.startAt(now - 1500)), s => { const e = s.val(); if (!e || seen.has(e.id)) return; seen.add(e.id); handle(e); });
   setInterval(async () => { if (!isHost()) return; try { const old = await D.get(D.query(D.ref(db, `${net.base}/ev`), D.orderByChild('t'), D.endAt(srvNow() - 20000))); old.forEach(c => { D.remove(c.ref); }); } catch(e){} }, 20000);
 }
@@ -68,6 +79,7 @@ function onPlayer(id, v){
   let r = REMOTES.get(id);
   if (!r){ r = newActor({ id }); REMOTES.set(id, r); r.x = v.x; r.y = v.y; r.a = v.a || 0; r.f = v.f || 0; if (!v.b && mode === 'play' && typeof joinedAt === 'number' && joinedAt && performance.now() - joinedAt > 1500){ toast(`${clean(v.n) || '친구'} 님이 들어왔어요`); play('ok', .5, 1.2); } }
   const wasAlive = r.alive;
+  r.seen = performance.now();
   Object.assign(r, { n: clean(v.n) || '눈사람', skin: clamp(v.s | 0, 0, SKINS.length - 1), team: v.tm === 'b' ? 'b' : 'r', hp: v.hp, alive: !!v.al, k: v.k | 0, d: v.d | 0, shield: v.sh || 0, j: v.j || 0, isBot: !!v.b, ammo: v.am | 0, scoopT: v.sc ? .1 : 0, stun: v.st || 0, mitten: v.mt || 0, fast: v.fs || 0, item: ITEMK.includes(v.it) ? v.it : null, triple: v.tr | 0, nb: !!v.nb });
   if (!v.r && r.rolling){ r.rolling = false; r.ballR = 0; }
   if (v.r){ r.rolling = true; r.ballR = v.r; }
