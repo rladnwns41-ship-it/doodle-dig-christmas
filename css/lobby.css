@@ -49,3 +49,5 @@
   .tog{margin:6px 0 2px}
 }
 @media (max-height:640px){.keys{display:none}#net{margin-top:8px}}
+.legal{margin-top:8px;font-size:12px;line-height:1.5;color:#4a657e}
+.legal a{color:inherit;text-underline-offset:2px}
